@@ -150,23 +150,136 @@ deadline时延容忍，产生时刻与截止时间等信息，将 STA 业务流�
 \end{figure}
 \subsubsection{P-EDCA模块设计}
 \begin{figure}[htb]
-    \includegraphics[width=0.5\textwidth]{第三章P-EDCA模块设计.pdf}
+    \includegraphics[width=0.6\textwidth]{第三章P-EDCA模块设计.pdf}
     \caption{P-EDCA模块设计}
     \label{3-4}
 \end{figure}
-P-EDCA模块流程的设计如图\autoref{3-4}所示，具体设计如下：
-（1）P-EDCA触发条件：队列重试计数器QSRC达到所设定的阈值时，会触发P-EDCA流程，
-QSRC更新规则为若一STA竞争到信道但发送失败，该STA的QSRC计数器加1，
-仿真中我们等价于发送RTS但RTS超时，
+P-EDCA模块流程的设计如\autoref{3-4}所示，具体设计如下：
 
-（2）P-EDCA终止条件：
-（3）P-EDCA流程：
+（1）P-EDCA触发：队列重试计数器QSRC达到所设定的阈值时，会触发P-EDCA流程，
+QSRC更新规则为若STA竞争到信道但发送失败，则QSRC计数器加1，
+仿真中等价于发送RTS但RTS超时，此时QSRC计数器更新并上传数据至退避模块。
+
+（2）P-EDCA终止：退避模块进行P-EDCA条件判断时，若站点重试计数器PSRC超过
+所设定的阈值，则终止P-EDCA流程。PSRC更新规则为若该STA发送了信道接入帧DS-CTS，则
+PSRC计数器加1。
+
+（3）P-EDCA整体流程：STA 满足触发条件后，首先在对应的AIFS间隔后发送DS-CTS帧，
+启动P-EDCA竞争窗口；随后回调退避模块，独立执行退避并竞争信道。成功获得
+TXOP后，STA以RTS帧作为初始帧进入数据传输过程，若传输成功则传输结束后重置相关
+状态与计数器；若竞争失败或未收到响应，则根据最大尝试次数决定继续尝试或退出
+P-EDCA流程，恢复常规EDCA接入。
 \subsubsection{强化学习模块设计}
+P-EDCA强化学习模块流程的设计如\autoref{3-5}所示，该模块先设置强化学习基本
+参数，为训练提供统一配置。随后进入模型训练：以决策窗口为单元，获取窗口内业
+务数据并构造状态，根据提前设置好的奖励规则计算奖励；DQN智能体据此调整
+P-EDCA接入参数，同时将状态转移样本存入经验回放池，根据采样计算TD 目标与均方
+误差损失并反向传播更新神经网络、定期同步目标网络。上述过程随窗口循环，训练完
+成后进行模型评估，检验时延保障与业务公平性效果。
+\begin{figure}[htb]
+    \includegraphics[width=0.6\textwidth]{第三章强化学习模块设计.pdf}
+    \caption{强化学习模块设计}
+    \label{3-5}
+\end{figure}
 \subsection{低功耗功能设计}
+\begin{figure}[htb]
+    \includegraphics[width=0.65\textwidth]{第三章低功耗设计.pdf}
+    \caption{低功耗设计}
+    \label{3-6}
+\end{figure}
+低功耗功能的整体设计框图如\autoref{3-6}所示，其功能主要由DUO机制实现，
+具体设计如下：
+
+在AP节点正常接入信道后，会进入ICF和ICR的帧交互过程,DUO是WiFi 8中新引入的机制，
+通过AP发送ICF，STA收到后回复ICR，并在ICR中会携带自身未来一段时间内的不可用时间。
+DUO机制设计之初的目的是降低AP无效发包行为，本文在其基础上进一步利用其新增的不可用
+时间来实现低功耗功能：STA会根据其自身的不可用时间，进入省能模式，具体表现为低空
+间流、休眠或供给蓝牙等设备使用，从而减少不必要的WiFi能量消耗。同时，AP在发送
+数据包时会考虑STA的不可用时间，避免在STA不可用期间发送数据包，也保障了正常的发包
+流程不会因为STA的不可用时间而被打断。
+
+DUO机制进一步可以和低时延保障中的粒子化接入功能相结合，粒子化准入时会考虑STA的
+不可用时间，剔除处于不可用状态的数据包，实现在满足确定性时延保障的前提下进一步
+降低终端能耗，达到低时延与省能的兼顾，具体的算法流程详见第五章。
 
 \section{仿真平台实现}
-
+本节将详细介绍低时延和低功耗的WLAN仿真平台的实现细节，包括各个模块的接口交互细节，
+代码调用流程等方面的内容，本节给出了对应类相关成员函数的定义和作用，方便更好的理解
+模块的功能实现。
+\subsection{仿真平台基本功能实现}
+\begin{table}[!h]
+    \caption{仿真平台基本功能关键函数}
+    \label{tab3-1}
+    \begin{tabularx}{\textwidth}{CCC}
+        \toprule
+        函数名称&所属类&作用描述\\\midrule
+        GenerateTraffic()&TypicalTrafficAppBase& 配置业务模型计算产包间隔\\
+        StartApplication()&TypicalTrafficAppBase&周期性产包入口\\
+        IntraApplication()&TypicalTrafficAppBase&产包并交给下一层\\
+        SendDown()&Wifi11bnMac/Phy/ChannelBase&向下层传输数据接口\\
+        SendUp()&Wifi11bnMac/Phy/ChannelBase&向上层传输数据接口\\
+        SendDownFromHigh()&Wifi11bnMac/Phy/ChannelBase&下层接收上层传输数据接口\\
+        SendUpFromLower()&Wifi11bnMac/Phy/ChannelBase&上层接收下层传输数据接口\\
+        Enqueue()&Wifi11bnMacBase&入队\\
+        ChangeRequiring()&Backoff&拉起退避\\
+        Start()&Backoff&开始退避\\
+        HandleEDCASuccess()&Wifi11bnMacBase&退避到零接入信道\\
+        StartTxopSequence()&Wifi11bnMacBase&获取TXOP机会\\
+        SendDataProcess\_AP/STA()&Wifi11bnMacBase&AP/STA发送数据包\\
+        SetUserInformation()&Wifi11bnMacBase&下行用户信息选择\\
+        PerformAMPDU()&Wifi11bnMacBase&APMDU组包\\
+        SendRTS/CTS/ACK()&Wifi11bnMacBase&发送RTS/CTS/ACK\\
+        HandleFrameProcess()&Wifi11bnMacBase&接收函数\\
+        JudgeCCABusy()&Wifi11bnPhyBase&计算数据包忙碌时长\\
+        CalculatePerAndSendUp()&Wifi11bnPhyBase&计算PER判断是否接收\\\bottomrule
+    \end{tabularx}
+\end{table}
+仿真平台WiFi的基本功能仿真实现函数如\autoref{tab3-1}所示，本平台基于离散事件驱动。
+仿真开始后，应用层由GenerateTraffic()函数配置业务到达模型（可选泊松到达、周期性到达等），
+StartApplication()根据计算出的产包间隔周期性回调，实现后台持续产包，IntraApplication()
+产包并逐层下发至MAC层。数据包入队后，Backoff层启动退避竞争信道；退避归零即获得接入机会，
+根据节点属性和业务类型选择对应的发包函数，经PerformAMPDU()函数完成A-MPDU聚合包组帧，
+必要时以RTS/CTS交互确认信道，数据发出后等待ACK确认。接收端PHY层通过JudgeCCABusy()函数感知
+信道忙闲，并由CalculatePerAndSendUp()函数判定收包是否成功，从而完成一次从竞争接入到正确
+收包的完整流程实现。
 \subsection{低时延保障功能实现}
+\subsubsection{粒子化接入功能实现}
+\begin{table}[!h]
+    \caption{粒子化接入功能关键函数}
+    \label{tab3-2}
+    \begin{tabularx}{\textwidth}{CCC}
+        \toprule
+        函数名称&所属类&作用描述\\\midrule
+        Set/GetdeadlineTime()&CommonHeader&添加/获取粒子化时延容忍属性\\
+        GetSortedSTAdeadlinetime()&ParticleAdmission&获取粒子群时延容忍和目的地址\\
+        CalculateBmin()&ParticleAdmission&计算最小可达带宽\\
+        DeleteExpiredItem()&ParticleAdmission&剔除不可用数据包\\
+        GetGlobalMinDeadline()&ParticleAdmission&剔除不可用数据包\\
+        SendMURTS()&Wifi11bnMacBase&发送多目的RTS\\
+        IsParticleExpired()&Wifi11bnMacBase&剔除不可用数据包\\\bottomrule
+    \end{tabularx}
+\end{table}
+粒子化接入新增的一些关键函数如\autoref{tab3-2}所示，实现流程如下：发送侧首先在应用层
+完成粒子化标记，在IntraApplication()函数生成数据包时按均匀分布随机地为每个包写入独特的
+截止时间dbdeadlinetime，使其成为携带时限约束的独立调度单元。包经 
+WifiMacQueue::EnqueueImpl 入队时，其截止时间与目的地址被同步登记于有序索引
+m_mapSTAdeadlinetime，为 MAC 层按截止时间检索提供依据。接入成功后，
+Wifi11axMacBase::SetUserInformation 调用 WifiMacQueue::CalculateBmin 对待发
+粒子进行准入评估：逐前缀计算累计比特与剩余时延之比，得到满足全部时限所需的最小服务速率，
+凡超出链路容量门限者即判不可行并退避。通过准入后，GetGlobalMinDeadline 在排除本轮已选
+粒子的前提下选出全局最早截止时间的粒子，PerformAMPDU 以 Peek(setSequenceKeys, deadline) 
+反复取用最早截止时间的包，实现同一 A-MPDU 跨 STA 聚合；由于聚合后 MAC 头不再能唯一标识
+目的站点，各粒子的真实去向改由 CommonHeader 承载。
+
+对无法在截止时间前送达的粒子，平台于准入阶段即行淘汰：CalculateBmin 对 deadline 早于当
+前时刻的包，依次调用 FindItem 与 DeleteItem 将其从发送队列及截止时间索引中同步移除，从
+而避免超时包继续占用信道资源。
+\begin{figure}[htb]
+    \includegraphics[width=1.0\textwidth]{第三章粒子化接入仿真实现.pdf}
+    \caption{粒子化接入仿真实现}
+    \label{3-7}
+\end{figure}
+\subsubsection{P-EDCA功能实现}
 
 \subsection{低功耗仿真功能实现}
 
