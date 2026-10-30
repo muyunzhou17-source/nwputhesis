@@ -156,19 +156,18 @@ deadline时延容忍，产生时刻与截止时间等信息，将 STA 业务流�
 \end{figure}
 P-EDCA模块流程的设计如\autoref{3-4}所示，具体设计如下：
 
-（1）P-EDCA触发：队列重试计数器QSRC达到所设定的阈值时，会触发P-EDCA流程，
-QSRC更新规则为若STA竞争到信道但发送失败，则QSRC计数器加1，
-仿真中等价于发送RTS但RTS超时，此时QSRC计数器更新并上传数据至退避模块。
+（1）P-EDCA触发：队列重试计数器达到所设定的阈值时，会触发P-EDCA流程，
+其更新规则为若STA竞争到信道但发送失败，则计数器加1，
+仿真中等价于发送RTS但RTS超时，此时计数器更新并上传数据至退避模块。
 
-（2）P-EDCA终止：退避模块进行P-EDCA条件判断时，若站点重试计数器PSRC超过
-所设定的阈值，则终止P-EDCA流程。PSRC更新规则为若该STA发送了信道接入帧DS-CTS，则
-PSRC计数器加1。
+（2）P-EDCA终止：退避模块进行P-EDCA条件判断时，若站点重试计数器超过
+所设定的阈值，则终止P-EDCA流程，其更新规则为若该STA发送了信道接入帧，则
+该计数器加1。
 
-（3）P-EDCA整体流程：STA 满足触发条件后，首先在对应的AIFS间隔后发送DS-CTS帧，
+（3）P-EDCA整体流程：STA 满足触发条件后，首先在对应的AIFS间隔后发送信道接入帧，
 启动P-EDCA竞争窗口；随后回调退避模块，独立执行退避并竞争信道。成功获得
-TXOP后，STA以RTS帧作为初始帧进入数据传输过程，若传输成功则传输结束后重置相关
-状态与计数器；若竞争失败或未收到响应，则根据最大尝试次数决定继续尝试或退出
-P-EDCA流程，恢复常规EDCA接入。
+TXOP后，STA若传输成功则传输结束后重置相关状态与计数器；若竞争失败或未收到响应，
+则根据最大尝试次数决定继续尝试或退出P-EDCA流程，恢复常规EDCA接入。
 \subsubsection{强化学习模块设计}
 P-EDCA强化学习模块流程的设计如\autoref{3-5}所示，该模块先设置强化学习基本
 参数，为训练提供统一配置。随后进入模型训练：以决策窗口为单元，获取窗口内业
@@ -205,10 +204,10 @@ DUO机制进一步可以和低时延保障中的粒子化接入功能相结合�
 \section{仿真平台实现}
 本节将详细介绍低时延和低功耗的WLAN仿真平台的实现细节，包括各个模块的接口交互细节，
 代码调用流程等方面的内容，本节给出了对应类相关成员函数的定义和作用，方便更好的理解
-模块的功能实现。
+模块的功能实现，强化学习模块实现则放在第四章单独介绍。
 \subsection{仿真平台基本功能实现}
 \begin{table}[!h]
-    \caption{仿真平台基本功能关键函数}
+    \caption{仿真平台基本功能实现关键函数表}
     \label{tab3-1}
     \begin{tabularx}{\textwidth}{CCC}
         \toprule
@@ -245,7 +244,7 @@ StartApplication()根据计算出的产包间隔周期性回调，实现后台�
 \subsection{低时延保障功能实现}
 \subsubsection{粒子化接入功能实现}
 \begin{table}[!h]
-    \caption{粒子化接入功能关键函数}
+    \caption{粒子化接入功能实现关键函数表}
     \label{tab3-2}
     \begin{tabularx}{\textwidth}{CCC}
         \toprule
@@ -259,30 +258,77 @@ StartApplication()根据计算出的产包间隔周期性回调，实现后台�
         IsParticleExpired()&Wifi11bnMacBase&剔除不可用数据包\\\bottomrule
     \end{tabularx}
 \end{table}
-粒子化接入新增的一些关键函数如\autoref{tab3-2}所示，实现流程如下：发送侧首先在应用层
-完成粒子化标记，在IntraApplication()函数生成数据包时按均匀分布随机地为每个包写入独特的
-截止时间dbdeadlinetime，使其成为携带时限约束的独立调度单元。包经 
-WifiMacQueue::EnqueueImpl 入队时，其截止时间与目的地址被同步登记于有序索引
-m_mapSTAdeadlinetime，为 MAC 层按截止时间检索提供依据。接入成功后，
-Wifi11axMacBase::SetUserInformation 调用 WifiMacQueue::CalculateBmin 对待发
-粒子进行准入评估：逐前缀计算累计比特与剩余时延之比，得到满足全部时限所需的最小服务速率，
-凡超出链路容量门限者即判不可行并退避。通过准入后，GetGlobalMinDeadline 在排除本轮已选
-粒子的前提下选出全局最早截止时间的粒子，PerformAMPDU 以 Peek(setSequenceKeys, deadline) 
-反复取用最早截止时间的包，实现同一 A-MPDU 跨 STA 聚合；由于聚合后 MAC 头不再能唯一标识
-目的站点，各粒子的真实去向改由 CommonHeader 承载。
+粒子化接入新增和涉及的一些关键函数如\autoref{tab3-2}所示，实现流程如下：
+发送侧首先在应用层完成粒子化标记，在IntraApplication()函数生成数据包时按
+均匀分布随机抽取时延容忍dbdeadlinetime并写入公共包头，使其成为携带时限约
+束的独立调度单元。数据包经 Enqueue()函数入队时，以截止时间为键将“截止时间—目的地址”
+映射插入容器mapSTAdeadlinetime，使其按EDF顺序排列。发送前，发包函数SendDataProcess()
+调用GetSortedmapSTAdeadlinetime()获取全部数据包队列中的粒子信息，
+SetUserInformation()函数调用CalculateBmin()计算最小可达带宽，对待发
+粒子进行准入评估，具体的算法流程详见第五章。通过准入后，GetGlobalMinDeadline()
+在排除本轮已选粒子的前提下选出全局最早截止时间的粒子，通过函数PerformAMPDU()
+依次进行组包，实现多目的地址聚合。控制帧交互阶段，AP先发送MURTS帧通知各个STA
+准备收包，得到回复后调用SendDataFrame()函数将前面组好的数据包发送至下层。
 
-对无法在截止时间前送达的粒子，平台于准入阶段即行淘汰：CalculateBmin 对 deadline 早于当
-前时刻的包，依次调用 FindItem 与 DeleteItem 将其从发送队列及截止时间索引中同步移除，从
-而避免超时包继续占用信道资源。
+在接收方物理层收包阶段，CalculatePerAndSendUp()首先会判断数据包是否满足PER干扰条件，之后
+调用IsParticleExpired()函数判断MPDU的接收是否超过了自身dbdeadlinetime，如超过，则通过
+DeleteExpiredItem()函数剔除此数据包；如没有，则正常收包，SendUp()将数据包上传至MAC层，
+MAC层调用HandleFrameProcess()函数接收，这是一个完整的粒子化接入传输流程，
+和\autoref{3-7}一致。
 \begin{figure}[htb]
     \includegraphics[width=1.0\textwidth]{第三章粒子化接入仿真实现.pdf}
     \caption{粒子化接入仿真实现}
     \label{3-7}
 \end{figure}
 \subsubsection{P-EDCA功能实现}
+\begin{table}[!h]
+    \caption{P-EDCA功能实现关键函数表}
+    \label{tab3-3}
+    \begin{tabularx}{\textwidth}{CCC}
+        \toprule
+        函数名称/数据结构&所属类&作用描述\\\midrule
+        P\_EDCAStart()&Backoff&发送信道接入帧\\
+        UpdateP\_EDCAParameters()&Backoff&更新P-EDCA相关门限参数\\
+        ResetP\_EDCACW()&Backoff&更新P-EDCA相关门限参数\\
+        QSRC&Backoff&队列重试计数器\\
+        PSRC&Backoff&站点重试计数器\\
+        SendDS\_CTS()&Wifi11bnMacBase&发送信道接入帧\\\bottomrule
+    \end{tabularx}
+\end{table}
+P-EDCA新增的一些关键函数如\autoref{tab3-3}所示，P-EDCA功能主要在Backoff层实现，
+其余应用层，MAC层和PHY层的实现和粒子化接入类似，只是排除了粒子化相关部分，在此节
+不再赘述，P-EDCA仿真的具体实现流程如\autoref{3-8}所示。
 
+P-EDCA等价于在原有EDCA接入的退避入口插入一次优先级接入流程：当节点满足触发条件
+（队列重试计数器QSRC达到门限、站点重试计数器PSRC未超上限）时，该节点调用
+SendDS\_CTS()函数发送信道接入帧，其Nav Duration设置为DIFS与最大P-EDCA竞争窗之和，
+为自身预约信道，且此节点PSRC++。随后在DIFS之后，由ResetP\_EDCACW()函数重新抽取退避时隙，
+交由P\_EDCAStart()函数启动P-EDCA独立退避，退避归零后通过SendRTS()进入正常的RTS/CTS交互。
+若交互成功，则清零QSRC和PSRC，刷新节点的P-EDCA状态，并调用SendDataFrame()正常发送数据；
+若RTS超时，则由HandleCTSTimeOut()函数进入失败处理：UpdateP\_EDCAParameters()函数完成
+QSRC++功能，UpdateCW()函数翻倍CW竞争窗、重抽时隙并重新回到退避入口，由门限
+判断决定是否再次触发P-EDCA。
+\begin{figure}[htb]
+    \includegraphics[width=0.8\textwidth]{第三章P-EDCA仿真实现.pdf}
+    \caption{P-EDCA仿真实现}
+    \label{3-8}
+\end{figure}
 \subsection{低功耗仿真功能实现}
-
+\begin{table}[!h]
+    \caption{低功耗功能实现关键函数表}
+    \label{tab3-4}
+    \begin{tabularx}{\textwidth}{CCC}
+        \toprule
+        函数名称/数据结构&所属类&作用描述\\\midrule
+        SendICF()&Wifi11bnMacBase&发送ICF帧\\
+        SendICR()&Wifi11bnMacBase&发送ICR帧\\
+        GetUnavailabilitytime&Wifi11bnMacBase&发送ICR帧\\
+        SendDS\_CTS()&Wifi11bnMacBase&发送信道接入帧\\\bottomrule
+    \end{tabularx}
+\end{table}
+低功耗仿真的主要实现依托于DUO机制，本文还将其与粒子化接入做了结合，在这里主要介绍低功耗的
+部分，新增的一些关键函数如\autoref{tab3-4}所示，其功能主要在MAC层和PHY层实现。仿真的具体
+实现流程如\autoref{3-9}所示。
 \section{仿真平台验证}
 
 \section{本章小结}
