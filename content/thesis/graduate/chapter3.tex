@@ -309,7 +309,7 @@ SendDS\_CTS()函数发送信道接入帧，其Nav Duration设置为DIFS与最大
 QSRC++功能，UpdateCW()函数翻倍CW竞争窗、重抽时隙并重新回到退避入口，由门限
 判断决定是否再次触发P-EDCA。
 \begin{figure}[htb]
-    \includegraphics[width=0.8\textwidth]{第三章P-EDCA仿真实现.pdf}
+    \includegraphics[width=0.85\textwidth]{第三章P-EDCA仿真实现.pdf}
     \caption{P-EDCA仿真实现}
     \label{3-8}
 \end{figure}
@@ -322,13 +322,48 @@ QSRC++功能，UpdateCW()函数翻倍CW竞争窗、重抽时隙并重新回到�
         函数名称/数据结构&所属类&作用描述\\\midrule
         SendICF()&Wifi11bnMacBase&发送ICF帧\\
         SendICR()&Wifi11bnMacBase&发送ICR帧\\
-        GetUnavailabilitytime&Wifi11bnMacBase&发送ICR帧\\
-        SendDS\_CTS()&Wifi11bnMacBase&发送信道接入帧\\\bottomrule
+        GetUnavailabilitytime()&Wifi11bnMacBase&获取STA不可用时间集合\\
+        JudgeUnavailabilitytime()&Wifi11bnPhyBase&判断是否在有效时间内发包\\\bottomrule
     \end{tabularx}
 \end{table}
 低功耗仿真的主要实现依托于DUO机制，本文还将其与粒子化接入做了结合，在这里主要介绍低功耗的
 部分，新增的一些关键函数如\autoref{tab3-4}所示，其功能主要在MAC层和PHY层实现。仿真的具体
 实现流程如\autoref{3-9}所示。
+AP信道接入后，首先通过SendICF()和SendICR()函数进行帧交互过程，目的是STA接收到ICF帧后，通过
+回复ICR帧给AP汇报自身未来的不可用时间段。AP收到后，调用GetUnavailabilitytime()函数解析对应
+不可用时间集合，根据不可用时间在SetUserInformation()函数中动态调整发包策略。此时，处于不可
+用时间阶段中的STA可以执行对应的WiFi省能策略（休眠，低空间流，用于其他协议使用等），从而实现
+低功耗功能。
+\begin{figure}[htb]
+    \includegraphics[width=0.45\textwidth]{第三章低功耗仿真实现.pdf}
+    \caption{低功耗仿真实现}
+    \label{3-9}
+\end{figure}
 \section{仿真平台验证}
-
+本节旨在验证仿真平台的功能正确性。首先设计测试场景并配置相关参数，随后以仿真过程完成时刻、
+节点吞吐量、数据包传输时延等仿真输出为依据，检验平台各项功能的实现是否符合预期。
+\subsection{粒子化接入仿真功能验证}
+为了验证仿真平台粒子化接入仿真功能模块的正确性，设计测试场景如图\autoref{3-10}所示。
+单小区场景，每个AP关联5个STA，相关仿真参数配置如\autoref{tab3-4}所示。
+\begin{figure}[htb]
+    \includegraphics[width=0.4\textwidth]{第三章粒子化接入仿真验证场景.pdf}
+    \caption{粒子化接入仿真验证场景}
+    \label{3-10}
+\end{figure}
+\begin{table}[!h]
+    \caption{粒子化接入仿真验证参数配置}
+    \label{tab3-5}
+    \begin{tabularx}{\textwidth}{CCC}
+        \toprule
+        参数类型&参数数值\\\midrule
+        AP个数&1\\
+        STA个数&5\\
+        deadline&[0,50]ms\\
+        MCS&9\\
+        NSS&4\\
+        AMPDU聚合度&256\\
+        带宽&80MHZ\\\bottomrule
+    \end{tabularx}
+\end{table}
+\subsection{P-EDCA仿真功能验证}
 \section{本章小结}
