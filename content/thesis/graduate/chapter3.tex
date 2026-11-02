@@ -344,7 +344,7 @@ AP信道接入后，首先通过SendICF()和SendICR()函数进行帧交互过程
 节点吞吐量、数据包传输时延等仿真输出为依据，检验平台各项功能的实现是否符合预期。
 \subsection{粒子化接入仿真功能验证}
 为了验证仿真平台粒子化接入仿真功能模块的正确性，设计测试场景如图\autoref{3-10}所示。
-单小区场景，每个AP关联5个STA，相关仿真参数配置如\autoref{tab3-4}所示。
+单小区场景，每个AP关联5个STA，相关仿真参数配置如\autoref{tab3-5}所示。
 \begin{figure}[htb]
     \includegraphics[width=0.4\textwidth]{第三章粒子化接入仿真验证场景.pdf}
     \caption{粒子化接入仿真验证场景}
@@ -353,17 +353,121 @@ AP信道接入后，首先通过SendICF()和SendICR()函数进行帧交互过程
 \begin{table}[!h]
     \caption{粒子化接入仿真验证参数配置}
     \label{tab3-5}
-    \begin{tabularx}{\textwidth}{CCC}
+    \begin{tabularx}{\textwidth}{CC}
         \toprule
         参数类型&参数数值\\\midrule
         AP个数&1\\
         STA个数&5\\
-        deadline&[0,50]ms\\
+        业务速率&10-2000Mbps\\
+        数据包大小&1500字节\\
+        AC类别&AC\_BE\\
+        业务类型&DL\\
+        PPDU最大传输时长&5.46ms\\
         MCS&9\\
         NSS&4\\
         AMPDU聚合度&256\\
-        带宽&80MHZ\\\bottomrule
+        带宽&160MHz\\
+        deadline&[0,50]ms\\
+        对比方案&802.11be\\\bottomrule
     \end{tabularx}
 \end{table}
+
+我们设置此次仿真的场景为下行，粒子化接入开启时AP向不同地址的STA节点以多目的地址聚合的方式
+发送数据包，并使用EDF策略进行传输，业务类型默认映射为AC\_BE。其中，粒子化接入的关键信息
+deadline时延容忍在应用层产生数据包时随机生成，范围为[0,50]ms的均匀分布。
+对比方案为关闭粒子化接入功能的传统EDCA接入方式，无粒子化接入、多目的地址聚合和EDF策略，
+AP向不同地址的STA节点发送数据包时采用传统的单目的地址发送方式，其余参数一致。
+我们调整仿真的业务速率，观察不同业务速率下的仿真表现。
+
+（1）流程验证
+
+该图以一次成功传输为例，验证了粒子化接入的时序流程：上一次TXOP结束后，节点先经历退避时长，
+触发HandleEDCAAccessSuccess()完成信道接入；接入成功后，MAC层在同一时刻执行
+CalculateBmin()计算最小可达带宽并完成粒子化准入，随后发送多目的RTS，STA经过
+RTS Duration后回复 CTS随后发送端发送数据帧，接收端回复 ACK，仿真流程与预期一致。
+\begin{figure}[htb]
+    \includegraphics[width=1.0\textwidth]{第三章粒子化接入流程验证.pdf}
+    \caption{粒子化接入流程验证}
+    \label{3-11}
+\end{figure}
+
+（2）性能验证
+\begin{figure}[htb]
+    \includegraphics[width=0.65\textwidth]{第三章粒子化接入吞吐量性能验证.png}
+    \caption{粒子化接入吞吐量性能验证}
+    \label{3-12}
+\end{figure}
+
+\autoref{3-12}给出了两种方案在不同业务速率下的吞吐量变化。业务速率较低时，网
+络尚未饱和，两种方案的吞吐量基本接近，均能及时发送队列中的数据包。随着业务速率
+升高，EHT方案首先出现吞吐量下降：其MAC队列中积压的数据包增多，部分数据包无
+法在截止时间前完成传输，只能作为超时包丢弃，无法计入有效吞吐量。粒子化方案则通
+过准入控制提前剔除无法按时完成传输的数据包，并采用多目的地址聚合提高单次传输效
+率，因此在中高业务速率下仍能维持较高的有效吞吐量；当业务速率进一步接近饱和时，
+EHT方案因队列严重积压导致大量数据包超时，吞吐量明显下降，而粒子化方案的吞吐量
+趋势较为平缓，没有受到太多影响。
+\begin{figure}[htb]
+    \includegraphics[width=0.65\textwidth]{第三章粒子化接入时延性能验证.png}
+    \caption{粒子化接入时延性能验证}
+    \label{3-13}
+\end{figure}
+\begin{figure}[htb]
+    \includegraphics[width=0.65\textwidth]{第三章粒子化接入丢包率性能验证.png}
+    \caption{粒子化接入丢包率性能验证}
+    \label{3-14}
+\end{figure}
+
+\autoref{3-13}和\autoref{3-14}给出了两种方案的传输时延、丢包率随业务速率的对比。
+低业务速率下，两种方案的时延和丢包率都较低且差异不大，这是因为数据包到达速率低于
+网络服务能力，队列等待时间很短，所以时延和丢包率均不会产生异常。随着业务速率增加，
+EHT方案的时延迅速上升，数据包在MAC队列中排队等待的时间变长，很多数据包因等待过久
+而超时，影响能正常传输数据包的时延，导致平均传输时延显著增大；同时大量数据包发送
+过程中超时形成“僵尸包”传输到目的地址后形成丢包，导致丢包率也迅速上升。
+与此同时，粒子化方案在准入阶段即根据截止时间约束控制进入队列的数据包数量，避免队列
+过长，因此其传输时延和丢包率始终保持在较低水平；在高业务速率下，这种保障优势
+尤为明显。
 \subsection{P-EDCA仿真功能验证}
+为了验证仿真平台P-EDCA仿真功能模块的正确性，设计测试场景如图\autoref{3-15}所示，
+相关仿真参数配置如\autoref{tab3-6}所示。
+\begin{figure}[htb]
+    \includegraphics[width=0.4\textwidth]{第三章P-EDCA仿真验证场景.pdf}
+    \caption{P-EDCA仿真验证场景}
+    \label{3-15}
+\end{figure}
+\begin{table}[!h]
+    \caption{P-EDCA仿真验证参数配置}
+    \label{tab3-6}
+    \begin{tabularx}{\textwidth}{CC}
+        \toprule
+        参数类型&参数数值\\\midrule
+        AP个数&1\\
+        STA个数&10\\
+        业务速率&1-100Mbps\\
+        数据包大小&1500字节\\
+        AC类别&AC\_BE和AC\_VO\\
+        业务类型&UL\\
+        PPDU最大传输时长&5.46ms\\
+        MCS&9\\
+        NSS&2\\
+        AMPDU聚合度&256\\
+        带宽&80MHz\\
+        PEDCACWMIN/MAX&7\\
+        AC\_VOCWMIN/MAX&7/15\\
+        AC\_BECWMIN/MAX&31/1023\\
+        对比方案&802.11be\\\bottomrule
+    \end{tabularx}
+\end{table}
+
+我们设置仿真场景为单小区，AP关联10个STA，其中5个P-EDCA STA为低时延业务，映射为AC\_VO，
+其余5个STA为普通业务，映射为AC\_BE。对比方案为关闭P-EDCA功能的传统EDCA接入方式，
+其余参数一致。我们观察STA在不同业务速率下的时延以及对应时延拖尾情况，以验证P-EDCA功能
+的正确性。
+
+（1）流程验证
+
+\begin{figure}[htb]
+    \includegraphics[width=1.0\textwidth]{第三章P-EDCA流程验证.pdf}
+    \caption{P-EDCA流程验证}
+    \label{3-16}
+\end{figure}
 \section{本章小结}
