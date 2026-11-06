@@ -282,9 +282,11 @@
   {
     \cs_new:Npn \nwpuTocSectionIndent { 45pt }                % 研究生目录节条目左缩进（chapter + 2 字符）
     \cs_new:Npn \nwpuTocSubsectionIndent { 78pt }             % 研究生目录小节条目左缩进（chapter + 4 字符）
+    \cs_new:Npn \nwpuTocSubsubsectionIndent { 105pt }         % 研究生目录三级标题左缩进（chapter + 6 字符）
   }
 \cs_new:Npn \nwpuTocSectionLabelWidth { 1.8em }             % 目录节编号盒宽
 \cs_new:Npn \nwpuTocSubsectionLabelWidth { 2.7em }          % 目录小节编号盒宽
+\cs_new:Npn \nwpuTocSubsubsectionLabelWidth { 4em }         % 目录三级标题编号盒宽
 \cs_new:Npn \nwpuTocFigureTableLabelWidth { 2.5em }         % 目录图/表编号盒宽
 \cs_new:Npn \nwpuBachelorTocDotSep { 5pt }                  % 本科目录点线间距
 \cs_new:Npn \nwpuGraduateTocDotSep { 3pt }                  % 研究生目录点线间距

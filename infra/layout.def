@@ -19,7 +19,9 @@
 \RequirePackage[sf]{titlesec}                               % 章节标题格式
 \RequirePackage{titletoc}                                   % 目录格式
 \setcounter{secnumdepth}{5}                                 % 标题计数器深度
-\setcounter{tocdepth}{2}                                    % 目录中标题深度
+\nwpu_if_bachelor:TF
+  { \setcounter{tocdepth}{2} }   % 本科目录保持二级标题
+  { \setcounter{tocdepth}{3} }   % 硕博目录包含三级标题
 %% 正文章节格式（可复用命令，abstract.def 退出时调用恢复）
 \cs_new_protected:Npn \nwpu@apply@chapter@format {
   \nwpu_if_bachelor:TF {
@@ -100,6 +102,7 @@
     \cs_set:Npn \contentspage { \thecontentspage }                % 导引点延伸至页码
     \dottedcontents{section}[\nwpuTocSectionIndent]{\nwpuTOCEntryFont}{\nwpuTocSectionLabelWidth}{\nwpuGraduateTocDotSep}   %
     \dottedcontents{subsection}[\nwpuTocSubsectionIndent]{\nwpuTOCEntryFont}{\nwpuTocSubsectionLabelWidth}{\nwpuGraduateTocDotSep}%
+    \dottedcontents{subsubsection}[\nwpuTocSubsubsectionIndent]{\nwpuTOCEntryFont}{\nwpuTocSubsubsectionLabelWidth}{\nwpuGraduateTocDotSep}%
     \nwpu_if_chinese:TF                                      % 硕博中文本地化显示
     {
         \titlecontents{chapter}[0pt]{\nwpuTOCEntryFont}{\contentsmargin{1em}\nwpuTOCEntryFont\makebox[0pt  %

@@ -1,39 +1,19 @@
-%% 第三章
+%% 第四章
 
-\chapter{算法示例}
-\chaptermark{算法示例}
+\chapter{基于强化学习的P-EDCA低时延保障算法研究}
+\chaptermark{基于强化学习的P-EDCA低时延保障算法研究}
 
-\section{基于二分查找的有序数组检索}
+近年来，随着 XR、云游戏、实时视频等时延敏感业务在WLAN中的快速普及，用户对端到
+端时延、时延抖动及尾部时延的要求日益严格。P-EDCA作为 Wi-Fi8（IEEE 802.11bn/
+UHR）引入的优先级信道接入机制，在传统 EDCA的基础上增加了优先级接入流程，使高优
+先级业务能够以更小的竞争开销获取信道，从而降低接入时延和时延拖尾。然而，P-EDCA
+目前仍处于IEEE 802.11bn的标准化进程中，其触发条件、竞争窗口和接入参数的自适应
+配置尚不完善。P-EDCA 的性能高度依赖于参数设置：在业务负载、节点数量和信道竞争状
+态动态变化的场景下，固定参数难以同时兼顾时延保障与信道效率，容易出现触发过于频
+繁、无效退避或高优先级业务得不到及时服务等问题。针对上述问题，本章在第三章仿真平
+台的基础上，提出一种基于强化学习的P-EDCA低时延保障算法，利用DQN智能体根据网
+络状态动态调整 P-EDCA 参数，并设计相应的状态、动作和奖励机制，在满足高优先级业务
+时延约束的同时提高信道利用率。本章将从问题分析、系统模型、协议与算法设计、理论
+性能分析和仿真验证等方面，对所提出的算法进行介绍与分析。
 
-本章给出一个算法环境的使用示例。假设输入为一个按升序排列的数组
-$A = \{a_1, a_2, \ldots, a_n\}$，目标是在数组中查找给定元素 $x$ 的位置。
-如\autoref{alg:graduate-binary-search}所示，二分查找每一步都将搜索区间缩小为原来的一半，
-因此具有较高的检索效率。
-
-\begin{algorithm}[htbp]
-    \caption{二分查找算法示例}
-    \label{alg:graduate-binary-search}
-    \begin{algorithmic}[1]
-        \Require 升序数组 $A$，数组长度 $n$，待查找元素 $x$
-        \Ensure 若查找成功则返回元素下标，否则返回 $-1$
-        \State $left \gets 1$
-        \State $right \gets n$
-        \While{$left \leq right$}
-            \State $mid \gets \lfloor (left + right) / 2 \rfloor$
-            \If{$A[mid] = x$}
-                \State \Return $mid$
-            \ElsIf{$A[mid] < x$}
-                \State $left \gets mid + 1$
-            \Else
-                \State $right \gets mid - 1$
-            \EndIf
-        \EndWhile
-        \State \Return $-1$
-    \end{algorithmic}
-\end{algorithm}
-
-\section{复杂度分析}
-
-对于长度为 $n$ 的有序数组，\autoref{alg:graduate-binary-search} 在最坏情况下需要进行
-$O(\log n)$ 次比较，空间复杂度为 $O(1)$。该示例可用于展示模板中算法标题、
-编号、交叉引用以及伪代码排版效果。
+\section{问题分析}
