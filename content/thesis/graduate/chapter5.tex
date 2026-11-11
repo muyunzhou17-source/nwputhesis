@@ -24,7 +24,7 @@ STA长时间的无效侦听和接收会导致其能耗的增加。
 \end{figure}
 在多用户Wi-Fi网络中，不同业务，甚至同一业务类型的不同数据包对传输时延的要求
 都是不同的。\autoref{5-1}给出了一个典型场景：同一AP数据包队列中的5个数据包
-分别要求自身在50ms、100ms、150ms、200ms 和300ms内完成传输，如果超时则会转化为
+分别要求自身在50ms、100ms、150ms、200ms和300ms内完成传输，如果超时则会转化为
 “僵尸包”，即使传输到目的地址也会无效。
 此时若仅按业务类别进行粗粒度的优先级划分，同一类别内的数据包仍按到达顺序
 排队，截止时间更紧的数据包可能排在宽松的之后，导致其错过截止时间；已经超时的数
@@ -48,8 +48,197 @@ AP据此可以避免在窗口内向该STA发送数据。然而，如果AP只是�
 这是传统Wi-Fi的调度机制所不能胜任的。综上所述，我们必须设计新的调度机制来解决上述矛
 盾，本章的粒子化接入与DUO协同的时延-功耗联合保障MAC机制正是为解决上述问题而提出的。
 \section{系统模型}
+如\autoref{5-2}所示，考虑一个单AP、多STA的下行Wi-Fi系统。AP记为\(a\)，其服务的
+STA集合记为\(\mathcal{S}=\{s_1,s_2,\ldots,s_N\}\)，其中\(N\)为STA数量。AP的下行
+队列按业务类型划分为AC\_VO、AC\_VI、AC\_BE和AC\_BK四个接入类别，第\(k\)个AC的
+队列记为\(Q_k(t)\)，\(k\in\mathcal{K}=\{\mathrm{VO},\mathrm{VI},\mathrm{BE},
+\mathrm{BK}\}\)。
+
+AP队列中的数据包被建模为信息粒子，第\(i\)个粒子记为
+\begin{equation}
+p_i=(i,I_i,t_{b,i},t_{e,i},s(p_i)),
+\label{eq:5-particle}
+\end{equation}
+其中\(I_i\)为数据包负载，\(t_{b,i}\)为到达时刻，\(t_{e,i}\)为截止时间，
+\(s(p_i)\in\mathcal{S}\)为粒子的目的STA。粒子属性的详细定义见第二章。
+
+在时刻\(t\)，系统中尚未完成传输的粒子构成信息粒子群
+\begin{equation}
+Q(t)=\{p_i\mid t_{b,i}\le t<t_{e,i}\}.
+\label{eq:5-swarm}
+\end{equation}
+
+每个STA\(s_i\)存在不可用时间，将其不可用时间集合记为
+\begin{equation}
+U_i=\{[u_{i,k}^{s},u_{i,k}^{e}]\mid k=1,\ldots,K_i\},
+\label{eq:5-unavail}
+\end{equation}
+其中\(K_i\)为不可用窗口数量，\(u_{i,k}^{s}\)和\(u_{i,k}^{e}\)分别为第\(k\)个窗口的
+起始和结束时刻。窗口内STA\(s_i\)无法收发数据，窗口外处于可用状态。
+
+综上，时刻\(t\)的系统状态可表示为
+\begin{equation}
+\mathcal{X}(t)=\{Q(t),U_1,\ldots,U_N\}.
+\label{eq:5-state}
+\end{equation}
 \begin{figure}[htb]
-    \includegraphics[width=0.6\textwidth]{第五章系统模型.pdf}
+    \includegraphics[width=0.85\textwidth]{第五章系统模型.pdf}
     \caption{系统模型图}
     \label{5-2}
 \end{figure}
+
+\section{算法设计}
+本节在前文问题分析和系统模型的基础上，给出粒子化接入与DUO协同的时延-功耗联合保障
+MAC机制的算法设计。首先，5.3.1节阐述算法的基本思想；随后，5.3.2节给出算法的详细
+设计，包括粒子准入判决、多目的地址A-MPDU聚合与EDF传输等核心内容；最后，5.3.3节介绍
+支持算法运行的协议设计。本节是本章的核心部分，承接5.1节的问题分析与5.2节的系统
+模型，并为5.4节的理论性能分析和5.5节的性能验证提供算法依据。
+
+\subsection{算法基本思想}
+\begin{figure}[H]
+    \includegraphics[width=0.7\textwidth]{第五章算法基本思想.pdf}
+    \caption{算法基本思想图}
+    \label{5-3}
+\end{figure}
+\autoref{5-3}展示了ESPA协议的基本思想，该协议建立在基本的Wi-Fi MAC机制之上，结合
+粒子化接入和DUO不可用窗口机制，实现对时延和功耗的联合保障。该协议在AP完成信道接入
+后，主要分为DUO流程和粒子化接入两部分。
+
+DUO流程主要是AP负责收集并存储各STA的不可用时间信息表，作为后续粒子化接入阶段的
+一个输入。在此流程中，AP与STA通过ICF/ICR帧交互，获取相应信息，STA则在窗口内可进入
+休眠等省能状态，以降低能耗，DUO流程算法的详细设计将在5.3.2节中给出。
+在粒子化接入算法部分，AP将队列中的数据包视为带截止时间的信息粒子，先通过粒子化准入筛除
+无法在截止时间前完成传输的粒子，在此期间内会用到DUO流程中获取到的STA不可用时间信息表，
+并在后续发送中避开这些窗口，避免向不可用STA发送数据造成无效开销；再将可调度的粒子按截止
+时间顺序组织，通过多目的地址A-MPDU聚合将发往多个STA的数据包合并到一次传输中，
+最后按EDF策略传输，粒子化接入算法的详细设计也将在5.3.2节中给出。
+
+\subsection{算法详细设计}
+本节将对5.3.1节中提到的DUO流程和粒子化接入算法分别进行详细设计，给出算法的具体
+实现步骤、流程图以及两者之间的配合关系。
+
+（1）DUO算法详细设计
+
+从5.1节的问题分析可知，STA在不可用窗口内无法收发数据，会影响AP的调度决策；若AP仍向
+该STA发送数据，则会造成无效发送和信道资源浪费。为此，DUO算法通过ICF/ICR交互获取
+STA未来的不可用时间，并由AP维护不可用时间表，在调度时避开这些窗口，算法详细设计如下：
+信道接入成功后，AP向支持DUO且已开启DUO模式的STA收集不可用信息。支持DUO的STA在
+UHR MAC能力字段中置DUO Support，并通过操作模式更新流程开启DUO模式；AP向其发送
+BSRP触发帧或BSRP NTB触发帧作为ICF，该STA在SIFS后回复Multi-STA BlockAck作为ICR，
+其中携带不可用目标起始时间和不可用持续时间。未开启DUO的STA按常规方式响应，不提供
+不可用信息，AP也不为其维护DUO不可用状态。AP解析后为每个已开启DUO的STA维护至多一个
+不可用状态，新上报覆盖旧状态；持续时间为1-1022时表示窗口长度，为1023时表示该STA
+持续不可用，为0时表示已恢复可用。AP维护的不可用时间表将作为后续粒子化接入的输入。
+DUO算法的具体流程如\autoref{alg:duo}所示。
+
+\begin{algorithm}[htbp]
+    \caption{DUO不可用信息获取与维护算法}
+    \label{alg:duo}
+    \begin{algorithmic}[1]
+        \State \textbf{输入：}AP节点\(a\)，STA集合\(\mathcal{S}\)，当前时刻\(t\)
+        \State \textbf{输出：}各DUO STA的不可用时间集合\(U_i\)
+        \For{每个STA\(s_i\in\mathcal{S}\)}
+            \State 信道接入成功后，AP向\(s_i\)发送ICF
+            \If{\(s_i\)支持DUO且已开启DUO模式}
+                \State \(s_i\)在SIFS后回复ICR
+                \If{ICR携带不可用反馈}
+                    \State 解析Target Start Time\(u^s\)和Duration\(T_u\)
+                    \If{\(T_u=0\)}
+                        \State \(U_i\leftarrow\emptyset\)，标记\(s_i\)可用
+                    \ElsIf{\(T_u=1023\)}
+                        \State 标记\(s_i\)持续不可用，直到收到显式可用上报
+                    \Else
+                        \State \(U_i\leftarrow\{[u^s,u^s+T_u]\}\)
+                    \EndIf
+                \Else
+                    \State 保持\(U_i\)不变
+                \EndIf
+            \Else
+                \State 不为\(s_i\)维护\(U_i\)
+            \EndIf
+        \EndFor
+    \end{algorithmic}
+\end{algorithm}
+
+（2）粒子化接入算法详细设计
+
+从5.1节的问题分析可知，不同业务类型，甚至不同业务类型的数据包拥有不同的时延容忍，若
+仅仅按照传统EDCA机制进行保障，可能会导致超时传输的现象发生。为此，粒子化接入算法将
+数据包建模为带截止时间的信息粒子，并结合DUO不可用窗口机制，对数据包实现细粒度调度，
+其算法的核心为粒子化准入，详细设计如下：
+
+粒子化准入的目标是从当前粒子群\(Q(t)\)中筛选出能够在截止时间前完成传输、且目的STA
+在发送时段可用的粒子。其核心是计算当前粒子群的最小可达带宽\(B_{re,Q(t)}^{\min}\)：
+该值由粒子的负载\(I_i\)和有效剩余时间\(L_i^{\mathrm{eff}}(t)\)（当前时刻到截止时间
+的剩余时间）决定，并与AP的有效服务带宽\(B_{\mathrm{AP}}^{\mathrm{eff}}\)比较，
+以判断粒子群能否在截止时间前完成传输。对于目的STA\(s_j\)处于不可用窗口\(U_j\)的粒子，
+准入过程只将其暂时跳过，而不从队列中删除，使其在后续可用窗口仍可参与准入。
+粒子化准入的具体流程如\autoref{alg:5-admission}所示。
+
+\begin{algorithm}[H]
+    \caption{粒子化准入算法}
+    \label{alg:5-admission}
+    \begin{algorithmic}[1]
+        \State \textbf{输入：}粒子群\(Q(t)\)，各STA\(s_k\)的不可用时间集合\(U_k\)（\(k=1,\ldots,N\)），AP的有效服务带宽\(B_{\mathrm{AP}}^{\mathrm{eff}}\)
+        \State \textbf{输出：}有效粒子群\(Q_{va}\)
+        \State 将\(Q(t)\)按截止时间\(t_{e,i}\)非递减排序
+        \State \(Q_{va}\leftarrow\emptyset\)
+        \For{每个粒子\(p_i\in Q(t)\)}
+            \If{\(t_{e,i}<t\)}
+                \State 从\(Q(t)\)中删除\(p_i\)（超时）
+            \Else
+                \State 根据\(I_i\)和\(L_i^{\mathrm{eff}}(t)\)增量计算\(B_{re,Q(t)}^{\min}\)
+                \If{\(B_{re,Q(t)}^{\min}>B_{\mathrm{AP}}^{\mathrm{eff}}\)}
+                    \State 从\(Q(t)\)中删除\(p_i\)（服务能力不足）
+                \Else
+                    \State 计算当前待发送数据组的传输时长\(T_{tx}\)
+                    \State 设\(s_j=s(p_i)\)
+                    \If{\([t,t+T_{tx}]\)与\(U_j\)重叠}
+                        \State 跳过\(p_i\)（目的STA不可用），但不删除
+                        \State 本次准入后续不再使用目的地址为\(s_j\)的粒子
+                    \Else
+                        \State \(Q_{va}\leftarrow Q_{va}\cup\{p_i\}\)
+                    \EndIf
+                \EndIf
+            \EndIf
+        \EndFor
+        \State \Return \(Q_{va}\)
+    \end{algorithmic}
+\end{algorithm}
+
+在粒子化准入得到\(Q_{va}\)后，AP执行多目的地址聚合，最终用EDF策略传输，
+ESPA算法整体的流程如\autoref{alg:5-access}所示。
+
+\begin{algorithm}[H]
+    \caption{ESPA算法整体流程}
+    \label{alg:5-access}
+    \begin{algorithmic}[1]
+        \State \textbf{输入：}粒子群\(Q(t)\)，各STA\(s_k\)的不可用时间集合\(U_k\)（\(k=1,\ldots,N\)），AP的有效服务带宽\(B_{\mathrm{AP}}^{\mathrm{eff}}\)
+        \State \textbf{输出：}AMPDU
+        \State ICF/ICR交互，获取各STA的DUO不可用时间表\(U_k\)
+        \State 调用粒子化准入算法，得到有效粒子群\(Q_{va}\)
+        \State \(P\leftarrow\emptyset\)
+        \While{\(|P|<A-MPDU_MAX\)且\(Q_{va}\neq\emptyset\)}
+            \State 从\(Q_{va}\)中取出队首粒子\(p_i\)
+            \State 将\(p_i\)加入聚合包\(P\)
+        \EndWhile
+        \State 按EDF策略发送\(P\)
+        \State 各STA解析\(P\)中的目的地址为自己的数据包，并向AP回复ACK
+    \end{algorithmic}
+\end{algorithm}
+
+多目的地址聚合将发往不同STA的粒子封装到同一个A-MPDU中，减少了传输轮次和MAC开销；
+EDF发送则保证截止时间更紧的粒子优先获得传输机会，接收端各STA根据A-MPDU中的
+目的地址取出属于自己的子帧并回复ACK。
+
+\subsection{支持算法的协议设计}
+
+\section{理论性能分析}
+
+\section{性能验证与分析}
+
+\subsection{仿真设计与配置}
+
+\subsection{仿真结果分析}
+
+\section{本章小结}
