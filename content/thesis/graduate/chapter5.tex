@@ -227,12 +227,38 @@ ESPA算法整体的流程如\autoref{alg:5-access}所示。
     \end{algorithmic}
 \end{algorithm}
 
-多目的地址聚合将发往不同STA的粒子封装到同一个A-MPDU中，减少了传输轮次和MAC开销；
-EDF发送则保证截止时间更紧的粒子优先获得传输机会，接收端各STA根据A-MPDU中的
-目的地址取出属于自己的子帧并回复ACK。
+多目的地址聚合将发往不同STA的粒子封装到同一个A-MPDU中，减少了传输轮次和MAC
+开销；EDF发送则保证截止时间更紧的粒子优先获得传输机会，接收端各STA根据A-MPDU
+中的目的地址取出属于自己的子帧并回复ACK。
 
-\subsection{支持算法的协议设计}
+\subsection{帧结构设计}
+为了实现DUO不可用信息的交互，本章设计了ICF帧和ICR帧：ICF帧用于AP向STA发起不可用信息查询，
+ICR帧用于STA向AP反馈未来的不可用时间。两个帧均基于IEEE 802.11标准MAC帧格式进行精简设计。
 
+\begin{figure}[H]
+    \includegraphics[width=1.0\textwidth]{第五章ICF帧结构设计.pdf}
+    \caption{ICF帧结构设计}
+    \label{5-4}
+\end{figure}
+
+ICF帧结构如\autoref{5-4}所示，其设计参考了IEEE 802.11标准中的MAC帧格式。其中，控制域、
+持续时长域、目的地址域、发送地址域和FCS均继承标准帧结构定义；控制域进一步展开为类型、
+子类型等子字段。用户信息域采用可变字节长度，用于承载本次需要轮询的目标STA地址列表，
+每个目标STA地址占6字节。当目标STA数量变化时，用户信息域长度随之变化，避免固定长度带来
+的填充开销。目的地址域可设置为单个目标STA地址或广播地址，发送地址域为AP地址。
+
+\begin{figure}[H]
+    \includegraphics[width=1.0\textwidth]{第五章ICR帧结构设计.pdf}
+    \caption{ICR帧结构设计}
+    \label{5-5}
+\end{figure}
+
+ICR帧结构如\autoref{5-5}所示，同样基于标准MAC帧格式进行精简设计。
+其中，控制域、持续时长域、目的地址域、发送地址域和FCS继承标准定义；业务标识信息域占2字节，
+用于标识回复ICR的STA及其业务/上下文；不可用反馈字段占4字节，内部依次为不可用起始时间10bit、
+不可用持续时长10bit和保留12bit。不可用起始时间表示STA开始进入不可用状态的时刻，持续时长以
+64μs为单位，0表示可用、1~1022表示有限窗口、1023表示持续不可用。目的地址域为AP地址，发送地
+址域为STA地址。
 \section{理论性能分析}
 
 \section{性能验证与分析}

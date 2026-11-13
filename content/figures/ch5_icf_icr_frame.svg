@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#BF9000"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="900" fill="#FFFFFF"/>
+
+  <text x="700" y="42" text-anchor="middle" font-family="Microsoft YaHei, SimSun, sans-serif"
+        font-size="28" font-weight="bold" fill="#1F1F1F">ICF/ICR 帧格式示意图</text>
+
+  <!-- ================= ICF ================= -->
+  <text x="40" y="95" font-family="Microsoft YaHei, SimSun, sans-serif"
+        font-size="17" font-weight="bold" fill="#2F5597">ICF（初始控制帧，BSRP触发帧 / BSRP NTB触发帧）</text>
+
+  <g stroke="#2F5597" stroke-width="2" fill="#EAF1FB">
+    <rect x="40"   y="115" width="120" height="56"/>
+    <rect x="160"  y="115" width="110" height="56"/>
+    <rect x="270"  y="115" width="150" height="56"/>
+    <rect x="420"  y="115" width="150" height="56"/>
+    <rect x="570"  y="115" width="220" height="56"/>
+    <rect x="790"  y="115" width="470" height="56"/>
+    <rect x="1260" y="115" width="100" height="56"/>
+  </g>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="14" fill="#1F1F1F" text-anchor="middle">
+    <text x="100"  y="148">帧控制</text>
+    <text x="215"  y="148">持续时间</text>
+    <text x="345"  y="148">接收地址（RA）</text>
+    <text x="495"  y="148">发送地址（TA）</text>
+    <text x="680"  y="148">公共信息</text>
+    <text x="1025" y="148">用户信息</text>
+    <text x="1310" y="148">帧校验</text>
+  </g>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="13" fill="#555555" text-anchor="middle">
+    <text x="100"  y="192">2 B</text>
+    <text x="215"  y="192">2 B</text>
+    <text x="345"  y="192">6 B</text>
+    <text x="495"  y="192">6 B</text>
+    <text x="680"  y="192">可变</text>
+    <text x="1025" y="192">可变</text>
+    <text x="1310" y="192">4 B</text>
+  </g>
+
+  <text x="790" y="218" font-family="Microsoft YaHei, SimSun, sans-serif"
+        font-size="13" fill="#555555">用户信息：AID12｜RU分配｜UL长度</text>
+
+  <!-- ================= ICR ================= -->
+  <text x="40" y="300" font-family="Microsoft YaHei, SimSun, sans-serif"
+        font-size="17" font-weight="bold" fill="#2F5597">ICR（初始控制响应，多STA块确认帧）</text>
+
+  <g stroke="#2F5597" stroke-width="2" fill="#EAF1FB">
+    <rect x="40"   y="320" width="120" height="56"/>
+    <rect x="160"  y="320" width="110" height="56"/>
+    <rect x="270"  y="320" width="150" height="56"/>
+    <rect x="420"  y="320" width="150" height="56"/>
+    <rect x="570"  y="320" width="140" height="56"/>
+    <rect x="710"  y="320" width="550" height="56"/>
+    <rect x="1260" y="320" width="100" height="56"/>
+  </g>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="14" fill="#1F1F1F" text-anchor="middle">
+    <text x="100"  y="353">帧控制</text>
+    <text x="215"  y="353">持续时间</text>
+    <text x="345"  y="353">接收地址（RA）</text>
+    <text x="495"  y="353">发送地址（TA）</text>
+    <text x="640"  y="353">块确认控制</text>
+    <text x="985"  y="353">块确认信息</text>
+    <text x="1310" y="353">帧校验</text>
+  </g>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="13" fill="#555555" text-anchor="middle">
+    <text x="100"  y="397">2 B</text>
+    <text x="215"  y="397">2 B</text>
+    <text x="345"  y="397">6 B</text>
+    <text x="495"  y="397">6 B</text>
+    <text x="640"  y="397">2 B</text>
+    <text x="985"  y="397">可变</text>
+    <text x="1310" y="397">4 B</text>
+  </g>
+
+  <text x="710" y="423" font-family="Microsoft YaHei, SimSun, sans-serif"
+        font-size="13" fill="#555555">每AID TID信息 + 每AID TID反馈信息</text>
+
+  <!-- ================= Feedback detail ================= -->
+  <rect x="780" y="455" width="550" height="240" rx="8" ry="8"
+        fill="#FFF2CC" stroke="#BF9000" stroke-width="2"/>
+
+  <text x="1055" y="485" text-anchor="middle" font-family="Microsoft YaHei, SimSun, sans-serif"
+        font-size="16" font-weight="bold" fill="#7F6000">不可用反馈字段（Feedback Per AID TID Info，共 8 B）</text>
+
+  <g stroke="#BF9000" stroke-width="2" fill="#FFFFFF">
+    <rect x="805" y="505" width="210" height="44"/>
+    <rect x="1015" y="505" width="170" height="44"/>
+    <rect x="1185" y="505" width="120" height="44"/>
+  </g>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="12" fill="#1F1F1F" text-anchor="middle">
+    <text x="910"  y="532">不可用目标起始时间</text>
+    <text x="1100" y="532">持续时间</text>
+    <text x="1245" y="532">保留</text>
+  </g>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="12" fill="#555555" text-anchor="middle">
+    <text x="910"  y="570">10 bit</text>
+    <text x="1100" y="570">10 bit</text>
+    <text x="1245" y="570">12 bit</text>
+  </g>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="12" fill="#333333">
+    <text x="805" y="605">不可用目标起始时间：TSF(15:6)，单位 64 μs</text>
+    <text x="805" y="635">持续时间：0 表示可用；1~1022 表示窗口长度；</text>
+    <text x="805" y="660">1023 表示持续不可用，直到 STA 显式恢复</text>
+    <text x="805" y="685">Feedback 子字段 4 B（10+10+12 bit）；整个 Per AID TID Info 字段 8 B</text>
+  </g>
+
+  <line x1="985" y1="376" x2="1055" y2="455" stroke="#BF9000" stroke-width="2"
+        stroke-dasharray="6,4" marker-end="url(#arrow)"/>
+
+  <!-- ================= Notes ================= -->
+  <line x1="40" y1="730" x2="1360" y2="730" stroke="#BFBFBF" stroke-width="1"/>
+
+  <g font-family="Microsoft YaHei, SimSun, sans-serif" font-size="13" fill="#555555">
+    <text x="40" y="760">注：帧控制、持续时间、接收/发送地址、帧校验继承 IEEE 802.11 标准字段；公共信息、用户信息、块确认信息为可变长度。</text>
+    <text x="40" y="790">ICF 的接收地址（RA）可为目标 STA 地址或广播地址；ICR 的接收地址（RA）为 AP 地址，发送地址（TA）为 STA 地址。</text>
+    <text x="40" y="820">图中字段宽度不代表实际字节比例。</text>
+  </g>
+</svg>
