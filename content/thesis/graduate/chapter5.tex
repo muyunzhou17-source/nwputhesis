@@ -624,8 +624,85 @@ DUO在每次发送机会中平均可减少\(\alpha^2T/2\)的窗口等待时间�
 
 \section{性能验证与分析}
 
+为验证本章所提出的粒子化与DUO联合传输方案ESPA的正确性和有效性，我们基于第三章构建的面向
+低时延和低功耗的WLAN仿真平台开展仿真，调整不同参数配置，旨在对比不同情况下
+ESPA、UHR，EHT等方案有效吞吐量、传输时延和丢包率等性能指标表现，并对仿真结果加以分析。
+
 \subsection{仿真设计与配置}
 
+仿真场景由单小区，1个AP和5个STA组成，AP向各STA发送下行业务。各STA对应的下行数据包分别按独立的
+泊松过程到达AP，业务速率为\(R\)时，数据包到达率为\(\lambda=R/L\)，其中\(L\)为数据包载荷长度。
+业务统一映射至AC\_BE。设数据包时延容忍deadline的上限为\(D_{\max}\)，第\(i\)个数据包的deadline
+\(D_i\)在\([0,D_{\max}]\)内均匀抽取。
+设\(\mu\)为不可用窗口起始间隔的指数分布抽样均值，\(T_u\)为单个不可用窗口的持续时间。
+为避免同一STA的窗口重叠，实际采用的相邻窗口起始间隔不小于\(T_u\)。
+仿真中可调整\(D_{\max}\)、\(\mu\)和\(T_u\)，各参数的基准配置见\autoref{tab:5-espa-simulation}。
+
+\begin{table}[htbp]
+    \caption{ESPA单小区下行仿真参数}
+    \label{tab:5-espa-simulation}
+    \begin{tabularx}{\textwidth}{CC}
+        \toprule
+        仿真参数 & 参数值 \\
+        \midrule
+        AP个数 & 1 \\
+        STA个数 & 5 \\
+        业务方向 & DL \\
+        业务速率 & \(10\text{--}2000\,\mathrm{Mbit/s}\) \\
+        数据包大小 & \(12\,000\,\mathrm{bit}\) \\
+        数据包时延限值上限\(D_{\max}\) & \(50\,\mathrm{ms}\) \\
+        业务接入类别 & AC\_BE \\
+        MCS & 11 \\
+        NSS & 4 \\
+        信道带宽 & 160MHz \\
+        物理层传输数据速率 & \(4804\,\mathrm{Mbit/s}\) \\
+        A-MPDU最大聚合包个数 & 256 \\
+        \(CW_{\min}/CW_{\max}\) & \(7/15\) \\
+        时隙长度 & \(9\,\mu\mathrm{s}\) \\
+        SIFS / DIFS & \(16\,\mu\mathrm{s}\) / \(34\,\mu\mathrm{s}\) \\
+        不可用窗口起始间隔的抽样均值\(\mu\) & \(100\,\mathrm{ms}\) \\
+        不可用窗口持续时间\(T_u\) & \(10\,\mathrm{ms}\) \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{仿真方案}
+
+在上述仿真场景中，设置以下四种仿真方案。
+
+\noindent（1）对比方案：IEEE 802.11be（EHT）
+
+AP按先来先服务（FCFS）顺序选取数据包，采用单目的地址A-MPDU聚合，关闭粒子化接入和DUO。
+该方案作为常规下行传输的对比基准。
+
+\noindent（2）对比方案：IEEE 802.11bn草案（UHR）
+
+在EHT对比方案的基础上开启DUO，沿用FCFS队列和单目的地址聚合。AP通过ICF/ICR交互获取
+STA的不可用窗口，并避开相应时段向该STA发送数据。与EHT对比可考察DUO在常规调度下的作用。
+
+\noindent（3）对比方案：粒子化接入
+
+沿用第三章的粒子化接入方案。AP获得信道接入机会后，根据数据包的截止时间和最小可达带宽进行
+粒子化准入，再按EDF调度并构建多目的地址A-MPDU。该方案关闭DUO，与EHT对比可考察粒子化接入的作用。
+
+\noindent（4）本章方案：ESPA
+
+AP通过ICF/ICR交互获取STA的不可用窗口，在粒子化准入时跳过发送时段与目的STA不可用窗口重叠的
+数据包，将其留待后续调度，并对可发送的数据包执行EDF调度和多目的地址A-MPDU聚合。
+与粒子化接入方案对比可考察引入DUO的增益，与UHR对比可考察在DUO基础上引入粒子化接入的增益。
+
 \subsection{仿真结果分析}
+
+\noindent（1）不同业务速率下的对比
+\begin{figure}[htb]
+    \includegraphics[width=0.65\textwidth]{第五章不同业务速率下吞吐量对比.png}
+    \caption{不同业务速率下吞吐量对比}
+    \label{5-1}
+\end{figure}
+\noindent（2）不同deadline下的性能对比
+
+\noindent（3）不同下\(T_u\)值下的性能对比
+
+\noindent（4）不同包聚合度下的性能对比
 
 \section{本章小结}
