@@ -117,7 +117,7 @@ DUO流程主要是AP负责收集并存储各STA的不可用时间信息表，作
 本节将对5.3.1节中提到的DUO流程和粒子化接入算法分别进行详细设计，给出算法的具体
 实现步骤、流程图以及两者之间的配合关系。
 
-（1）DUO算法详细设计
+\noindent（1）DUO算法详细设计
 
 从5.1节的问题分析可知，STA在不可用窗口内无法收发数据，会影响AP的调度决策；若AP仍向
 该STA发送数据，则会造成无效发送和信道资源浪费。为此，DUO算法通过ICF/ICR交互获取
@@ -127,7 +127,7 @@ UHR MAC能力字段中置DUO Support，并通过操作模式更新流程开启DU
 BSRP触发帧或BSRP NTB触发帧作为ICF，该STA在SIFS后回复Multi-STA BlockAck作为ICR，
 其中携带不可用目标起始时间和不可用持续时间。未开启DUO的STA按常规方式响应，不提供
 不可用信息，AP也不为其维护DUO不可用状态。AP解析后为每个已开启DUO的STA维护至多一个
-不可用状态，新上报覆盖旧状态；持续时间为1-1022时表示窗口长度，为1023时表示该STA
+不可用状态，新上报覆盖旧状态；持续时间为1～1022时表示窗口长度，为1023时表示该STA
 持续不可用，为0时表示已恢复可用。AP维护的不可用时间表将作为后续粒子化接入的输入。
 DUO算法的具体流程如\autoref{alg:duo}所示。
 
@@ -160,7 +160,7 @@ DUO算法的具体流程如\autoref{alg:duo}所示。
     \end{algorithmic}
 \end{algorithm}
 
-（2）粒子化接入算法详细设计
+\noindent（2）粒子化接入算法详细设计
 
 从5.1节的问题分析可知，不同业务类型，甚至不同业务类型的数据包拥有不同的时延容忍，若
 仅仅按照传统EDCA机制进行保障，可能会导致超时传输的现象发生。为此，粒子化接入算法将
@@ -257,9 +257,370 @@ ICR帧结构如\autoref{5-5}所示，同样基于标准MAC帧格式进行精简�
 其中，控制域、持续时长域、目的地址域、发送地址域和FCS继承标准定义；业务标识信息域占2字节，
 用于标识回复ICR的STA及其业务/上下文；不可用反馈字段占4字节，内部依次为不可用起始时间10bit、
 不可用持续时长10bit和保留12bit。不可用起始时间表示STA开始进入不可用状态的时刻，持续时长以
-64μs为单位，0表示可用、1~1022表示有限窗口、1023表示持续不可用。目的地址域为AP地址，发送地
+64μs为单位，0表示可用、1～1022表示有限窗口、1023表示持续不可用。目的地址域为AP地址，发送地
 址域为STA地址。
 \section{理论性能分析}
+
+\subsection{基于马尔可夫链的信道模型}
+
+本小节基于Bianchi模型对Wi-Fi的信道接入进行理论建模，分析其吞吐量性能。
+考虑同一信道上有\(n\)个竞争节点，各节点采用相同的退避参数，且发送队列始终非空。
+忽略隐藏节点和物理层误码，假设各节点独立尝试发送，条件碰撞概率为常数\(p\)。
+令\(s(t)\)和\(b(t)\)分别表示退避阶段和退避计数器，构成二维马尔可夫链。
+第\(i\)阶段的窗口大小为\(W_i=2^iW_0\)，计数器取值为\(0,\ldots,W_i-1\)，
+其中\(W_0\)为初始窗口大小，\(m\)为最大退避阶段。
+
+\noindent（1）退避状态转移
+
+1）当退避计数器大于0时，计数器在空闲时隙减1。
+\begin{equation}
+P\{i,k-1\mid i,k\}=1,
+\quad k\in(0,W_i-1],\quad i\in[0,m].
+\label{eq:5-mc-countdown}
+\end{equation}
+
+2）节点发送成功后将退避阶段重置为0，并在初始竞争窗口内均匀选取新的退避值。
+\begin{equation}
+P\{(0,k),\,\text{发送成功}\mid(i,0)\}=\frac{1-p}{W_0},
+\quad k\in[0,W_0-1],\quad i\in[0,m].
+\label{eq:5-mc-success}
+\end{equation}
+
+3）当节点发送碰撞且尚未达到最大退避阶段时，进入第\(i+1\)阶段，并在扩大后的窗口内重新选择退避值。
+\begin{equation}
+P\{i+1,k\mid i,0\}=\frac{p}{W_{i+1}},
+\quad k\in[0,W_{i+1}-1],\quad i\in[0,m-1].
+\label{eq:5-mc-collision}
+\end{equation}
+
+4）节点在第\(m\)阶段发生碰撞后丢弃当前数据包，并在初始竞争窗口内重新选取退避值。
+\begin{equation}
+P\{(0,k),\,\text{碰撞丢包}\mid(m,0)\}=\frac{p}{W_0},
+\quad k\in[0,W_0-1].
+\label{eq:5-mc-reset}
+\end{equation}
+
+信道繁忙时的退避冻结时间计入逻辑时隙的实际持续时间。
+
+\noindent（2）发送概率与碰撞概率计算
+
+记\(b_{i,k}=\lim_{t\to\infty}P\{s(t)=i,b(t)=k\}\)为状态\((i,k)\)的稳态概率。
+
+1）根据相邻退避阶段的状态平衡关系，计数器为0时的稳态概率可表示为
+\begin{equation}
+b_{i,0}=p^i b_{0,0},\quad 0<i\le m.
+\label{eq:5-mc-stage}
+\end{equation}
+
+2）根据同一阶段内计数器的递减关系，各计数器状态的稳态概率为
+\begin{equation}
+b_{i,k}=\frac{W_i-k}{W_i}b_{i,0},
+\quad 0\le k\le W_i-1.
+\label{eq:5-mc-stationary}
+\end{equation}
+
+3）利用归一化条件\(\sum_{i=0}^{m}\sum_{k=0}^{W_i-1}b_{i,k}=1\)，可求得
+\begin{equation}
+b_{0,0}=\frac{2}{\sum_{i=0}^{m}p^i(W_i+1)}.
+\label{eq:5-mc-base}
+\end{equation}
+
+4）节点在计数器为0时尝试发送，因此发送概率等于各阶段计数器为0的状态概率之和。
+\begin{equation}
+\tau=\sum_{i=0}^{m}b_{i,0}
+=b_{0,0}\sum_{i=0}^{m}p^i
+=b_{0,0}\frac{1-p^{m+1}}{1-p},\quad 0\le p<1.
+\label{eq:5-mc-attempt}
+\end{equation}
+
+5）已知某节点正在发送，其余\(n-1\)个节点中至少有一个同时发送的概率即为条件碰撞概率。
+\begin{equation}
+p=1-(1-\tau)^{n-1}.
+\label{eq:5-mc-collision-prob}
+\end{equation}
+
+联立式\eqref{eq:5-mc-attempt}和式\eqref{eq:5-mc-collision-prob}，
+即可求得稳态下的\(\tau\)和\(p\)。
+
+\noindent（3）饱和吞吐量
+
+1）设\(P_{\mathrm{tr}}\)为任意逻辑时隙内至少有一个节点尝试发送的概率，则有
+\begin{equation}
+P_{\mathrm{tr}}=1-(1-\tau)^n.
+\label{eq:5-mc-transmission-prob}
+\end{equation}
+
+2）在已有节点发送的条件下，恰好一个节点发送的条件概率记为\(P_s\)。
+\begin{equation}
+P_s=\frac{n\tau(1-\tau)^{n-1}}{P_{\mathrm{tr}}}.
+\label{eq:5-mc-success-prob}
+\end{equation}
+
+3）单信道饱和吞吐量\(S\)为每个逻辑时隙成功传输的平均有效载荷与平均时隙时长之比。
+\begin{equation}
+S=\frac{E[P]P_{\mathrm{tr}}P_s}
+{(1-P_{\mathrm{tr}})\sigma+P_{\mathrm{tr}}P_sT_s+P_{\mathrm{tr}}(1-P_s)T_c}.
+\label{eq:5-mc-throughput}
+\end{equation}
+
+式中，\(E[P]\)为一次成功传输的平均有效载荷，\(\sigma\)为空闲时隙时长，
+\(T_s\)和\(T_c\)分别为成功传输和碰撞的平均持续时间。将上述单信道饱和吞吐量
+记为\(S_l\)，单位为bit/s。
+
+\subsection{基于粒子化和DUO的信道接入性能分析}
+\noindent（1）粒子化接入性能分析
+\begin{table}[htbp]
+    \caption{单业务流理论分析参数}
+    \label{tab5-1}
+    \begin{tabularx}{\textwidth}{CC}
+        \toprule
+        参数名称 & 参数符号\\
+        \midrule
+        物理层传输速率 & \(R_{\mathrm{PHY}}\)\\
+        单个信息粒子承载量 & \(I\)\\
+        新到达粒子的剩余时延容忍 & \(T_r\)\\
+        信息粒子到达率 & \(\lambda\)\\
+        队列非空时每秒平均完成发送的粒子数（包/s） & \(\mu_{\mathrm{pkt}}\)\\
+        可容忍的最大排队粒子数 & \(L^{\max,w}\)\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+在本章的仿真中，为了简化问题，我们将实验场景设置为一种业务流，即所有的数据包（信息粒子）
+的时延容忍，信息承载量都满足同一种分布和参数，因此在理论分析中我们可以采用同一套参数来描述
+所有的信息粒子。
+分析所用参数如\autoref{tab5-1}所示。物理层传输速率记为\(R_{\mathrm{PHY}}\)，由信道带宽、
+空间流数NSS和调制编码方案MCS决定。单个信息粒子的承载量记为\(I\)，新到达粒子的
+剩余时延容忍记为\(T_r\)。
+
+按物理层速率估算，包长固定时的信息粒子处理速率为
+\begin{equation}
+    \mu_{\mathrm{pkt}}=\frac{R_{\mathrm{PHY}}}{I}.
+    \label{eq:5-queue-service-rate}
+\end{equation}
+在均值近似下，用\(E[T_r]\)表示
+新到达粒子的典型时延容忍，并统一时间单位。将该时限内可完成传输的粒子数向下取整，
+再扣除新到达粒子本身，得到其可容忍的最大排队粒子数。
+\begin{equation}
+    L^{\max,w}
+    =\left\lfloor E[T_r]\mu_{\mathrm{pkt}}\right\rfloor-1
+    =\left\lfloor \frac{E[T_r]}{I/R_{\mathrm{PHY}}}\right\rfloor-1 .
+    \label{eq:5-queue-max-waiting}
+\end{equation}
+
+计入新到达粒子本身，得到时延约束下的队列容量上限。
+\begin{equation}
+    L_{\max}=L^{\max,w}+1 .
+    \label{eq:5-queue-max-length}
+\end{equation}
+
+将上述队列建模为有限容量的一维马尔科夫链。设\(u\)为当前队列中的粒子数，
+则状态取值满足
+\begin{equation}
+    u\in\{0,1,\ldots,L_{\max}\}.
+    \label{eq:5-queue-state-space}
+\end{equation}
+状态转移关系如\autoref{5-7}所示。
+\begin{figure}[H]
+    \includegraphics[width=0.8\textwidth]{第五章粒子化接入理论分析.pdf}
+    \caption{一维马尔科夫链状态转移示意图}
+    \label{5-7}
+\end{figure}
+设信息粒子按速率\(\lambda\)的泊松过程到达，非空队列的服务完成率近似为常数
+\(\mu_{\mathrm{pkt}}\)。新粒子入队使队长增加1，完成一个粒子的发送使队长减少1。
+记\(p_u\)为状态\(u\)的稳态概率，则每个状态的流入率与流出率相等。
+
+1）队列为空时，新粒子到达使系统离开空状态，状态1下的发送完成使系统返回空状态。
+\begin{equation}
+    p_0\lambda=p_1\mu_{\mathrm{pkt}} .
+    \label{eq:5-queue-balance-empty}
+\end{equation}
+
+2）当队列非空且未满时，到达与发送完成均可引起队长变化。
+\begin{equation}
+    p_u(\lambda+\mu_{\mathrm{pkt}})
+    =p_{u-1}\lambda+p_{u+1}\mu_{\mathrm{pkt}},
+    \quad 0<u<L_{\max}.
+    \label{eq:5-queue-balance-interior}
+\end{equation}
+
+3）队列已满时，新到达粒子被拒绝，只有发送完成才使系统离开满状态。
+\begin{equation}
+    p_{L_{\max}}\mu_{\mathrm{pkt}}=p_{L_{\max}-1}\lambda .
+    \label{eq:5-queue-balance-full}
+\end{equation}
+
+各状态的稳态概率满足归一化条件。
+\begin{equation}
+    \sum_{u=0}^{L_{\max}}p_u=1 .
+    \label{eq:5-queue-normalization}
+\end{equation}
+
+令\(\rho=\lambda/\mu_{\mathrm{pkt}}\)，由状态平衡关系可得相邻状态的稳态概率。
+\begin{equation}
+    p_{u+1}=\rho p_u,\quad 0\le u<L_{\max}.
+    \label{eq:5-queue-stationary-recursion}
+\end{equation}
+
+将递推结果\(p_u=\rho^u p_0\)代入式\eqref{eq:5-queue-normalization}。
+\begin{equation}
+    p_0\sum_{u=0}^{L_{\max}}\rho^u=1 .
+    \label{eq:5-queue-normalized-base}
+\end{equation}
+
+当\(\rho\ne1\)时，对式\eqref{eq:5-queue-normalized-base}中的等比数列求和，
+并代入\(\rho=\lambda/\mu_{\mathrm{pkt}}\)，得到状态\(u\)的稳态概率。
+\begin{equation}
+    \begin{aligned}
+        p_u &= p_0\rho^u
+        =\frac{1-\rho}{1-\rho^{L_{\max}+1}}\rho^u\\
+        &=\left(\frac{\lambda}{\mu_{\mathrm{pkt}}}\right)^u
+        \frac{1-\lambda/\mu_{\mathrm{pkt}}}
+        {1-(\lambda/\mu_{\mathrm{pkt}})^{L_{\max}+1}},
+        \qquad 0\le u\le L_{\max}.
+    \end{aligned}
+    \label{eq:5-queue-stationary-probability}
+\end{equation}
+
+当\(\rho=1\)时，各状态的稳态概率相等，由归一化条件可得
+\begin{equation}
+    p_u=\frac{1}{L_{\max}+1},\qquad 0\le u\le L_{\max}.
+    \label{eq:5-queue-stationary-uniform}
+\end{equation}
+
+根据上述一维马尔科夫链，可由队列的稳态概率计算单业务流下的丢包率、有效吞吐量
+和平均时延。
+
+1）丢包率。当队列长度达到\(L_{\max}\)时，新到达的粒子将被拒绝入队。由于粒子按
+泊松过程到达，到达时观察到满队列的概率等于满队列的稳态概率。
+\begin{equation}
+    P_{\mathrm{loss}}=p_{L_{\max}}.
+    \label{eq:5-queue-loss-rate}
+\end{equation}
+
+2）有效吞吐量。在本模型将获准入队的粒子视为按时送达的近似下，有效吞吐量为
+粒子到达率、单个粒子承载量和准入概率的乘积。
+\begin{equation}
+    S_{\mathrm{eff}}=I\lambda(1-P_{\mathrm{loss}}).
+    \label{eq:5-queue-effective-throughput}
+\end{equation}
+
+3）平均时延。按先进先出顺序估算，新粒子到达时若系统中已有\(u\)个粒子，且
+队列未满，则从入队到完成自身发送平均需要\((u+1)/\mu_{\mathrm{pkt}}\)。
+按已准入粒子所见的队列状态概率加权，得到平均时延。
+\begin{equation}
+    \overline{D}
+    =\frac{\displaystyle\sum_{u=0}^{L_{\max}-1}(u+1)p_u}
+    {\mu_{\mathrm{pkt}}(1-p_{L_{\max}})} .
+    \label{eq:5-queue-mean-delay}
+\end{equation}
+
+\noindent（2）不可用时间对信道接入性能的影响
+
+考虑单小区下行场景，AP向\(N\)个STA发送数据。设每个STA在周期\(T\)内有一个长度为
+\(\alpha T\)的不可用窗口，各STA的窗口相位相互独立。其中，\(\alpha\)为不可用时间占比，
+STA在一个周期内的可用区间长度为
+\begin{equation}
+    T_a=(1-\alpha)T.
+    \label{eq:5-available-duration}
+\end{equation}
+
+1）饱和吞吐量。以各STA始终可用时的饱和吞吐量\(S_l\)为基准。假设AP等概率
+选择目的STA，发送机会在周期内均匀分布，则目的STA在发送时不可用的概率为\(\alpha\)。
+以该概率近似发送机会的损失比例，得到考虑不可用窗口后的饱和吞吐量。
+\begin{equation}
+    S_l'\approx S_l(1-\alpha).
+    \label{eq:5-unavailability-throughput}
+\end{equation}
+
+2）平均时延。当数据包的首次发送机会落在目的STA的不可用窗口内时，需要等待该STA恢复
+可用。设\(W\)为这段额外等待时间。在发送机会均匀分布的假设下，遇到不可用窗口时的
+平均剩余等待时间为
+\begin{equation}
+    E[W\mid\text{目的STA不可用}]=\frac{\alpha T}{2}.
+    \label{eq:5-unavailability-residual-wait}
+\end{equation}
+
+首次发送遇到不可用窗口的概率为\(\alpha\)，因此不可用窗口造成的平均时延增量为
+\begin{equation}
+    \Delta\overline{D}\approx\frac{\alpha^2T}{2}.
+    \label{eq:5-unavailability-delay-increment}
+\end{equation}
+
+设\(\overline{D}_0\)为相同负载下、各STA始终可用时的仿真平均时延。仅计入窗口等待时，
+考虑不可用窗口后的平均时延可近似表示为
+\begin{equation}
+    \overline{D}'\approx\overline{D}_0+\frac{\alpha^2T}{2}.
+    \label{eq:5-unavailability-mean-delay}
+\end{equation}
+
+3）平均截断丢包率。若控制帧交互仅确认STA当前可用，目的STA仍可能在聚合数据包发送过程中
+转入不可用状态。设每次发送机会拟发送的聚合帧包含\(M\)个数据包，\(t_j\)为从聚合帧开始发送到第\(j\)个数据包
+完整接收所需的时间。设\(0<\alpha<1\)且\(t_M\le T_a\)。发送机会在周期内均匀分布，
+故目的STA在机会起始时可用的概率为\(1-\alpha\)。在起始时可用的条件下，
+发送落在可用区间最后\(t_j\)时间内的概率为\(t_j/T_a\)。因此，随机一次发送机会中，
+目的STA起始时可用、随后因进入不可用窗口而使第\(j\)个数据包无法完整接收的概率为
+\begin{equation}
+    P_{\mathrm{cut},j}=(1-\alpha)\frac{t_j}{T_a}=\frac{t_j}{T}.
+    \label{eq:5-unavailability-packet-cut}
+\end{equation}
+
+以全部发送机会中拟发送的数据包为统计基数，对聚合帧内\(M\)个位置的截断概率取平均，得到
+\begin{equation}
+    P_{\mathrm{cut}}=\frac{1}{M}\sum_{j=1}^{M}P_{\mathrm{cut},j}
+    =\frac{1}{MT}\sum_{j=1}^{M}t_j.
+    \label{eq:5-unavailability-mean-cut}
+\end{equation}
+
+起始时目的STA不可用的机会计入统计基数，其截断数为零。若截断后直接丢弃相应数据包，
+则该比例为截断造成的丢包率。当\(\alpha=0\)时，周期内没有不可用窗口，故\(P_{\mathrm{cut}}=0\)。
+
+\subsection{性能增益分析}
+沿用前文的队列模型和不可用时间模型，以相同业务负载和信道条件下启用机制前后的性能差值表示增益。
+
+前文的分析中将数据包队列拒绝入队的概率\(p_{L_{\max}}\)作为粒子化准入的丢包率，并认为
+准入后的数据包均能按时送达。设\(P_{\mathrm{loss,F}}\)为相同条件下常规方案中未按时送达的
+数据包占全部到达数据包的比例，则粒子化接入带来的丢包率降低量为
+\begin{equation}
+    \Delta P_{\mathrm{p}}=P_{\mathrm{loss,F}}-p_{L_{\max}}.
+    \label{eq:5-gain-particle-loss}
+\end{equation}
+
+在包长\(I\)和到达率\(\lambda\)相同的条件下，根据式\eqref{eq:5-queue-effective-throughput}，
+有效吞吐量增益为
+\begin{equation}
+    \Delta S_{\mathrm{p}}=I\lambda\Delta P_{\mathrm{p}}.
+    \label{eq:5-gain-particle-throughput}
+\end{equation}
+
+粒子化准入提前剔除无法按时送达的数据包，并通过EDF优先处理截止时间较早的数据包。在待发数据
+充足时，AP可将空出的发送机会分配给能够按时送达的数据包。设\(\overline{D}_{\mathrm{F}}\)
+为常规方案中按时送达数据包的平均时延，则平均时延的增益为
+\begin{equation}
+    \Delta\overline{D}_{\mathrm{p}}=\overline{D}_{\mathrm{F}}-\overline{D}.
+    \label{eq:5-gain-particle-delay}
+\end{equation}
+
+其中，\(\overline{D}\)由式\eqref{eq:5-queue-mean-delay}估算，\(P_{\mathrm{loss,F}}\)和
+\(\overline{D}_{\mathrm{F}}\)由常规方案的仿真结果统计。
+
+DUO通过ICF/ICR交互获取STA的不可用窗口，并将无法使用的发送机会分配给有待发数据的可用STA。
+由式\eqref{eq:5-unavailability-throughput}可得，若损失的发送机会均可重新分配，且忽略控制帧
+交互开销，则DUO算法带来的吞吐量增益为
+\begin{equation}
+    \Delta S_{\mathrm{DUO}}^{\max}=S_l-S_l'\approx S_l\alpha.
+    \label{eq:5-gain-duo-throughput-difference}
+\end{equation}
+
+时延方面，假设每当队首数据包的目的STA不可用时，队列中均有发往其他可用STA的待发数据包。
+启用DUO后，AP可跳过队首数据包，立即调度发往可用STA的数据包。忽略调度切换与控制帧交互开销，
+根据式\eqref{eq:5-unavailability-delay-increment}，相较于等待队首目的STA恢复可用的方案，
+DUO在每次发送机会中平均可减少\(\alpha^2T/2\)的窗口等待时间。
+丢包方面，AP能准确避开发送时段与不可用窗口的重叠，由窗口截断造成的子包丢包率可由
+式\eqref{eq:5-unavailability-mean-cut}给出的\(P_{\mathrm{cut}}\)降至零。
+
+综上所述，粒子化接入与DUO联合传输方案既杜绝了时延容忍带来的数据包超时风险，又能动态规避STA
+的不可用时间窗口，有望在高业务速率下时维持较高的有效吞吐量，并降低丢包率和数据包平均时延。
 
 \section{性能验证与分析}
 
