@@ -237,7 +237,7 @@ DUO机制进一步可以和低时延保障中的粒子化接入功能相结合�
 仿真开始后，应用层由GenerateTraffic()函数配置业务到达模型（可选泊松到达、周期性到达等），
 StartApplication()根据计算出的产包间隔周期性回调，实现后台持续产包，IntraApplication()
 产包并逐层下发至MAC层。数据包入队后，Backoff层启动退避竞争信道；退避归零即获得接入机会，
-根据节点属性和业务类型选择对应的发包函数，经PerformAMPDU()函数完成A-MPDU聚合包组帧，
+根据节点属性和业务类型选择对应的发包函数，经PerformAMPDU()函数完成A-MPDU组包，
 必要时以RTS/CTS交互确认信道，数据发出后等待ACK确认。接收端PHY层通过JudgeCCABusy()函数感知
 信道忙闲，并由CalculatePerAndSendUp()函数判定收包是否成功，从而完成一次从竞争接入到正确
 收包的完整流程实现。
