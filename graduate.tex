@@ -12,6 +12,8 @@
 \usepackage{mathspec}
 \setmathsfont(Digits,Latin){Times New Roman}
 \setmathrm{Times New Roman}
+% 集合符号使用 Times New Roman 正体，与斜体变量区分。
+\setmathcal{Times New Roman}
 % 公式中的百分号使用正文的 Times New Roman 字形
 \DeclareRobustCommand{\%}{\ifmmode\text{\normalfont\symbol{37}}\else\symbol{37}\fi}
 

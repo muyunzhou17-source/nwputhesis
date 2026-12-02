@@ -1,18 +1,45 @@
 %% 摘要
 
-\nwputhesissetup{
-    funding = {本研究得到某某基金（编号：   ）资助。},
-    funding* = {The present work is supported by the XXX（Project No.xxx）.},
-}
-
 % 中文摘要
 \begin{abstract}
-    这是一个适用于西北工业大学学位论文写作的文档类模板 \textbf{nwputhesis}，模板来源：\url{https://github.com/1195343015/nwputhesis}。
-    \keywordslist{学位论文, 模板}
+    随着扩展现实、云游戏等时延敏感业务在无线局域网（WLAN）中的应用增多，多用户竞争引起的退避与重传
+    使尾部时延增大，超时数据包的无效传输和终端空闲侦听进一步增加了信道开销与终端能耗。
+    本文基于 ns-3 扩展了 WLAN 仿真平台，实现了优先增强型分布式信道接入（P-EDCA）、粒子化接入和
+    动态不可用操作（DUO）等机制。针对上行混合业务场景中固定 P-EDCA 阈值难以适应信道竞争变化的问题，
+    提出基于深度 Q 网络（DQN）的阈值自适应算法。接入点根据两类业务的交付表现和低时延业务的尾部时延
+    动态调整 QSRC 和 PSRC 阈值，以兼顾低时延业务的时延约束与普通业务的传输需求。
+    针对多用户下行场景中数据包超时和终端能耗偏高的问题，提出粒子化接入与 DUO 协同的时延与能耗联合优化
+    机制 ESPA。该机制结合最小可达带宽判据、数据包截止时间和目的站点不可用窗口进行准入，并采用最早截止时间
+    优先调度和多目的地址 A-MPDU 聚合，减少超时传输，并为终端休眠保留时间。本文基于马尔可夫链和有限容量
+    队列建立性能分析模型，并对 ESPA 开展仿真验证。当每条下行业务流速率为 500~Mbps、聚合上限为 256 个
+    MPDU 时，ESPA 的平均时延为 3.08~ms，较超高可靠性（UHR）对照方案降低约 35\%。当每条流速率为
+    10~Mbps、聚合上限仍为 256 个 MPDU 时，ESPA 的单站平均能耗较极高吞吐量（EHT）对照方案
+    降低约 51.7\%。
+    \keywordslist{无线局域网, P-EDCA, 深度强化学习, 粒子化接入, 动态不可用操作}
 \end{abstract}
 
 % 英文摘要
 \begin{engabstract}
-    This is a document class template named \textbf{nwputhesis} for thesis writing at Northwestern Polytechnical University. Template source: \url{https://github.com/1195343015/nwputhesis}.
-    \engkeywordslist{thesis, template}
+    As delay-sensitive applications such as extended reality and cloud gaming become more common in
+    wireless local area networks (WLANs), contention among users increases tail latency through backoff
+    and retransmissions. Transmitting expired packets wastes airtime, while idle listening increases
+    station energy consumption. This thesis extends an ns-3 WLAN simulation platform to implement
+    prioritized enhanced distributed channel access (P-EDCA), particle-based access, and Dynamic
+    Unavailability Operation (DUO). To address the limitations of fixed P-EDCA thresholds under
+    varying uplink contention, a deep Q-network (DQN) algorithm enables the access point to adapt the
+    QSRC and PSRC thresholds using the delivery performance of both traffic classes and the tail
+    latency of delay-sensitive traffic. The objective is to meet the latency requirements of
+    delay-sensitive traffic while maintaining service for best-effort traffic. For multiuser
+    downlink transmission, this thesis proposes ESPA, a medium access control mechanism that combines
+    particle-based access with DUO to reduce both latency and station energy consumption. ESPA
+    admits packets based on a minimum achievable bandwidth criterion, packet deadlines, and
+    destination stations' unavailability windows. It uses earliest-deadline-first scheduling and
+    multi-destination A-MPDU aggregation to reduce transmissions of expired packets and preserve
+    opportunities for stations to sleep. ESPA is evaluated through simulations and analytical
+    models based on Markov chains and finite-capacity queues. At 500~Mbps per downlink flow and
+    a limit of 256 MPDUs per aggregate, ESPA achieves a mean delay of 3.08~ms, approximately
+    35\% lower than that of the Ultra High Reliability (UHR) baseline. At 10~Mbps per flow
+    with the same aggregation limit, the mean energy consumption per station is approximately
+    51.7\% lower than that of the Extremely High Throughput (EHT) baseline.
+    \engkeywordslist{wireless local area networks, P-EDCA, deep reinforcement learning, particle-based access, Dynamic Unavailability Operation}
 \end{engabstract}
